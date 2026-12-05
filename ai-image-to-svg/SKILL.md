@@ -115,6 +115,17 @@ SVGのパス数とサイズは、ほぼこの積で決まる。簡略化が効�
 劣化し、パスを手で書くと品質が落ちる。エージェント自身の仕事は、
 分解・配分・指示・計測・判定という指揮側であり、描画そのものではない。
 
+この分業は型として定義する（定義層＝ `references/generation-routes.md`、
+手順層＝手順0、ツール層＝ `scripts/measure_svg_structure.py`、
+検証層＝手順4の構造計測）：
+
+| 対象の型 `ShapeClass` | 許可ルート `Route` | 禁止とその失敗モード |
+|---|---|---|
+| `geometric` | `direct_code` 可 | — |
+| `organic` | `raster_redraw_trace` 必須 | `direct_code` → `PRIMITIVE_COLLAPSE`（単純図形の重ね合わせへの崩壊） |
+| `typographic` | `<text>` としての `direct_code` のみ可 | パス化 → 概念2の文字チャネル喪失 |
+| `mixed` | 部位ごとに上記を適用 | 全体を1ルートに潰すこと |
+
 ### 8. 目標の塗りは「影を形で描く」文法である
 
 簡略化の目標は「フラットであること」そのものではなく、次の文法で
@@ -185,6 +196,18 @@ SVGのパス数とサイズは、ほぼこの積で決まる。簡略化が効�
   ラスター（第2層側）の後付けパスとして行う（`scripts/depth_line_grade.py`）。
 
 ## 手順
+
+### 0. ルーティング（定義層の適用）
+
+入力：対象（全体または部位）。出力：部位ごとの `ShapeClass` と `Route`。
+
+1. 部位ごとに `ShapeClass` を判定する（定義は
+   `references/generation-routes.md`。判定が割れたら同ファイルの
+   precedence 規則に従う）。
+2. ルーティング表で `Route` を決める。`organic` 部位への
+   `direct_code` 指定が来たら、その時点で `raster_redraw_trace` へ
+   差し替える（成果物を見てから直さない）。
+3. 以後の手順1〜8は、選ばれた `Route` の中でのみ実行する。
 
 ### 1. 分解
 
@@ -258,6 +281,14 @@ path_precision=2, mode=spline, colormode=color`
   届かない場合は予算配分（工程1〜2）に戻る。元絵自体が低解像度・低複雑度
   の場合は数値が逆転しうる。そのとき成果はサイズではなく、解像度と
   編集可能性である。
+- **構造計測（必須）**：最終SVGにツール層を実行し、署名フィールドを
+  報告する。比率からの崩壊判定の閾値は UNDECIDED（定義層参照）のため、
+  合否は手順0のルーティング遵守で判定し、比率は証拠として残す。
+
+  ```bash
+  python3 scripts/measure_svg_structure.py output.svg
+  # → primitive_ratio / bezier_path_ratio / bezier_cmd_ratio を含むJSON
+  ```
 
 ### 5. コード側の調整（トレース後）
 
