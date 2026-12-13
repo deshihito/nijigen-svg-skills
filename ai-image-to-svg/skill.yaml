@@ -1,0 +1,4 @@
+name: ai_image_to_svg
+title: AI Image to Editable SVG
+category: graphics
+description: Convert AI-generated 2D illustrations into clean, editable SVG (or layered transparent PNG) via a three-stage division of labor: semantic flat redraw with an image model, calibrated vector tracing, and deterministic code adjustments (background removal, color calibration, region overlay recovery, small-part insertion, and verification gates).

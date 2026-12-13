@@ -6,7 +6,7 @@ defined here. Meanings live here, not in procedure text.
 
 ## Type: ShapeClass (target shape class)
 
-| value | definition |判定条件 |
+| value | definition | 判定条件 |
 |---|---|---|
 | `geometric` | Silhouette and interior are describable as a small set of straight edges / arcs with exact parameters | ロゴ、アイコン、UI図形。角・半径・比率が仕様として書ける |
 | `organic` | Silhouette requires free curves whose control points have no spec-level meaning | キャラ、髪、顔、手、布の折れ。有機的輪郭が本人性を担う |
@@ -51,9 +51,26 @@ Observable signature (all measured by `scripts/measure_svg_structure.py`):
 | `bezier_path_ratio` | 0.0–1.0 | `path_bezier / total_shape_elements` |
 | `bezier_cmd_ratio` | 0.0–1.0 | bezier commands / all path commands |
 
-Threshold values for declaring collapse from ratios alone: **UNDECIDED**.
-Until decided, the gate is routing-based (below), not ratio-based:
-ratios are reported, routing decides.
+### Measured reference baselines (2026-12-14, vtracer 1.0 spline default)
+
+Empirical values measured on 5 `examples/*-after.jpg` organic illustrations
+traced via `scripts/trace_and_measure.py` (default preset) and measured by
+`scripts/measure_svg_structure.py`:
+
+| sample | `total_shape_elements` | `primitive_ratio` | `bezier_path_ratio` | `bezier_cmd_ratio` |
+|---|---:|---:|---:|---:|
+| `cyber-after.jpg` | 123 | 0.0000 | 1.0000 | 0.9383 |
+| `butterfly-after.jpg` | 206 | 0.0000 | 1.0000 | 0.9436 |
+| `grammar-after.jpg` | 132 | 0.0000 | 1.0000 | 0.9337 |
+| `cel-after.jpg` | 66 | 0.0000 | 1.0000 | 0.9685 |
+| `photo-after.jpg` | 34 | 0.0000 | 1.0000 | 0.9494 |
+
+Note: Even after `code_adjust` adds a shadow-type nose (`<ellipse>`) or
+hatch blush (`<path>` line), traced organic SVGs keep `primitive_ratio`
+near 0.0 and `bezier_path_ratio` > 0.90. Formal rejection thresholds from
+ratios alone remain **UNDECIDED** pending a labeled failure corpus; until
+decided, the gate is routing-based (below) and ratios are reported as
+evidence.
 
 ## Routing table (ShapeClass × Route)
 
@@ -68,6 +85,10 @@ ratios are reported, routing decides.
 
 - member: geometric-only target — status: covered — basis: routing table row 1
 - member: organic target — status: covered — basis: routing table row 2
-- member: typographic target — status: covered — basis: routing table row 3 + SKILL.md concept 2 (text channel)
+- member: typographic target — status: covered — basis: routing table row 3 + SKILL.md concept 2 (text channel) + `scripts/clean_svg.py --add-text`
 - member: mixed target — status: covered — basis: per-part split rule above
 - member: unclassifiable part — status: covered — basis: precedence rule routes it to `mixed`/split, never to `geometric`
+- member: close-color collapse on trace — status: covered — basis: `scripts/trace_and_measure.py --preset strict` + `scripts/patch_svg_region.py overlay`
+- member: subject containing background color (inverse key collapse) — status: covered — basis: `references/post-trace-adjustments.md` §6 (pixel-mask outline extraction)
+- member: element-count-dominated dense scene — status: out of scope — basis: SKILL.md concept 3 (requires compositional element reduction, not style simplification)
+- member: texture/density-as-content illustration — status: out of scope — basis: SKILL.md concept 2 (requires creating a new derivative work rather than conversion)
