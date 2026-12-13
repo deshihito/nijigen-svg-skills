@@ -1,0 +1,40 @@
+[project]
+name = "nijigen-svg-skills"
+version = "0.2.0"
+description = "Agent skills and deterministic scripts for converting AI-generated 2D illustrations into editable SVG and layered PNG."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "pillow>=10.0",
+    "vtracer>=0.6",
+]
+
+[project.optional-dependencies]
+render = [
+    "cairosvg>=2.7",
+]
+raster = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+depth = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "onnxruntime>=1.16",
+]
+all = [
+    "cairosvg>=2.7",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "opencv-python-headless>=4.8",
+    "onnxruntime>=1.16",
+]
+dev = [
+    "pytest>=8.0",
+    "pyyaml>=6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["ai-image-to-svg/scripts"]
