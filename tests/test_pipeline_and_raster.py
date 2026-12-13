@@ -8,6 +8,7 @@ from PIL import Image
 
 import apply_shading
 import depth_line_grade
+import remove_background
 import trace_and_measure
 import verify_gate
 
@@ -42,6 +43,17 @@ def test_trace_and_measure_preserves_aspect_ratio_and_presets(tmp_path: Path):
     )
     assert "baseline" in res_s
     assert res_s["baseline"]["paths"] == res["paths"]
+
+    # cutout mode + automatic background removal
+    svg_cutout = tmp_path / "cutout.svg"
+    res_c = trace_and_measure.trace_image(
+        inp, svg_cutout, preset="default", overrides={"hierarchical": "cutout"}
+    )
+    assert res_c["params"]["hierarchical"] == "cutout"
+    svg_nobg = tmp_path / "cutout_nobg.svg"
+    bg_res = remove_background.remove_bg_svg(svg_cutout, svg_nobg, tolerance=120)
+    assert bg_res["removed_shapes"] >= 1
+    assert bg_res["remaining_shapes"] >= 1
 
 
 def test_verify_gate_contact_sheet_and_report(tmp_path: Path):

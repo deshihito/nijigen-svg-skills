@@ -23,6 +23,15 @@ SAMPLE_SVG = """<?xml version="1.0" encoding="UTF-8"?>
 </svg>
 """
 
+CLOSEUP_SVG = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+  <path d="M 10 0 L 190 0 L 200 200 L 0 200 Z" fill="#25242a"/>
+  <path d="M 0 0 L 30 0 L 0 40 Z" fill="#02fc01"/>
+  <path d="M 175 0 L 200 0 L 200 35 Z" fill="#08f905"/>
+  <path d="M 170 150 L 200 140 L 200 200 L 180 200 Z" fill="#04fb02"/>
+</svg>
+"""
+
 
 def test_measure_svg_structure_basic_and_detailed(tmp_path: Path):
     svg = tmp_path / "sample.svg"
@@ -55,6 +64,18 @@ def test_remove_background_svg_removes_key_family(tmp_path: Path):
     res_edge = remove_background.remove_bg_svg(src, dst_edge, tolerance=60, edge_only=True)
     assert res_edge["removed_shapes"] == 1
     assert res_edge["remaining_shapes"] == 4
+
+
+def test_remove_background_svg_closeup_auto_detects_corner_key_color(tmp_path: Path):
+    """Close-up where dark hair/outfit spans edges must still auto-detect green corners."""
+    src = tmp_path / "closeup.svg"
+    dst = tmp_path / "closeup_out.svg"
+    src.write_text(CLOSEUP_SVG, encoding="utf-8")
+
+    res = remove_background.remove_bg_svg(src, dst, tolerance=90)
+    assert res["removed_shapes"] == 3
+    assert res["remaining_shapes"] == 1
+    assert "#25242a" in dst.read_text(encoding="utf-8")
 
 
 def test_remove_background_raster_transparent_and_defringe(tmp_path: Path):

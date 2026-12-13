@@ -11,10 +11,13 @@ Fixed presets keep measurements comparable across runs and images:
             collapse recovery (SKILL.md concept 5)
   loose   : fine-detail crop re-trace for region overlay recovery
 
+Use --hierarchical cutout when delivering a transparent SVG so removing
+key-color background paths does not expose an underlying stacked base layer.
+
 Usage:
     python3 trace_and_measure.py input.png output.svg [--preset default]
-        [--render preview.png] [--render-size 768] [--baseline orig.svg]
-        [--json stats.json]
+        [--hierarchical stacked|cutout] [--render preview.png]
+        [--render-size 768] [--baseline orig.svg] [--json stats.json]
 
 Requires: vtracer, pillow. cairosvg is optional (only for --render).
 """
@@ -28,6 +31,7 @@ from pathlib import Path
 PRESETS: dict[str, dict] = {
     "default": {
         "colormode": "color",
+        "hierarchical": "stacked",
         "mode": "spline",
         "filter_speckle": 16,
         "color_precision": 5,
@@ -39,6 +43,7 @@ PRESETS: dict[str, dict] = {
     },
     "strict": {
         "colormode": "color",
+        "hierarchical": "stacked",
         "mode": "spline",
         "filter_speckle": 4,
         "color_precision": 7,
@@ -50,6 +55,7 @@ PRESETS: dict[str, dict] = {
     },
     "loose": {
         "colormode": "color",
+        "hierarchical": "stacked",
         "mode": "spline",
         "filter_speckle": 2,
         "color_precision": 8,
@@ -85,6 +91,7 @@ def _run_vtracer(vtracer_mod, im, params: dict) -> str:
             "clustering": "color-cluster"
             if params.get("colormode", "color") == "color"
             else "binary",
+            "hierarchical": params.get("hierarchical", "stacked"),
             "mode": params["mode"],
             "filter_speckle": params["filter_speckle"],
             "color_precision": params["color_precision"],
@@ -190,6 +197,12 @@ def main() -> int:
     ap.add_argument("input")
     ap.add_argument("output")
     ap.add_argument("--preset", choices=sorted(PRESETS), default="default")
+    ap.add_argument(
+        "--hierarchical",
+        choices=["stacked", "cutout"],
+        default=None,
+        help="use 'cutout' for transparent SVG delivery (prevents base-layer bleed-through on bg removal)",
+    )
     ap.add_argument("--filter-speckle", type=int, default=None)
     ap.add_argument("--color-precision", type=int, default=None)
     ap.add_argument("--layer-difference", type=int, default=None)
@@ -212,6 +225,7 @@ def main() -> int:
     args = ap.parse_args()
 
     overrides = {
+        "hierarchical": args.hierarchical,
         "filter_speckle": args.filter_speckle,
         "color_precision": args.color_precision,
         "layer_difference": args.layer_difference,
@@ -240,7 +254,7 @@ def main() -> int:
         return 0
 
     print(f"input:  {res['input']} ({res['width']}x{res['height']})")
-    print(f"output: {res['output']} [preset={res['preset']}]")
+    print(f"output: {res['output']} [preset={res['preset']}, hierarchical={res['params']['hierarchical']}]")
     print(f"paths:  {res['paths']}")
     print(f"bytes:  {res['bytes']}")
     if "baseline" in res:

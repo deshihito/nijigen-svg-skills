@@ -80,9 +80,10 @@ python3 scripts/patch_svg_region.py add-blush base.svg out.svg \
 
 最終形は**背景を削除し、主題のみを透過で納品するのが既定**である。背景込みが必要な場合だけ明示に従って残す。
 
-- **SVG**：キー色族に属する背景パス群を自動検出・除去する（腕の内側など囲まれた背景も含めて除去。外周のみにしたい場合は `--edge-only`）。
+- **SVG（透過納品時は `--hierarchical cutout` 必須）**：`vtracer` 既定の `stacked` モードでは下敷きベースパスが残るため、キー色パスを削除すると下敷きが露出する。透過SVGを作る場合は `trace_and_measure.py --hierarchical cutout` でトレースしてから `remove_background.py` を実行する（四隅の高彩度キー色を自動検出するが、`--key-color "#00ff00"` 明示が最も確実）。
   ```bash
-  python3 scripts/remove_background.py clean.svg final.svg --tolerance 90
+  python3 scripts/trace_and_measure.py flat.png traced.svg --hierarchical cutout --path-precision 1
+  python3 scripts/remove_background.py traced.svg final.svg --tolerance 150
   ```
 - **ラスター**：キー色族＋連結成分で外周と囲まれ背景を透過し、極小孤立ゴミ（背景モチーフ残骸）を除去、境界1pxをデフリンジして透過PNG出力する。
   ```bash
