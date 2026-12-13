@@ -4,6 +4,9 @@
 Default delivery removes the background and outputs a transparent subject.
 - SVG mode (.svg): detects (or uses --key-color) the background color family
   and removes background paths (both edge-touching and optionally enclosed).
+  Corner-anchored detection prioritizes high-chroma key colors (e.g. green /
+  magenta) touching the canvas corners so close-up crops where hair/clothing
+  span the frame edges are not misclassified as background.
 - Raster mode (.png/.jpg/.webp): removes key-color family pixels via connected
   components (outer + enclosed holes by default), drops tiny isolated noise
   islands, defringes the 1px boundary, and writes a transparent RGBA PNG.
@@ -49,9 +52,39 @@ def _touches_edge(
     )
 
 
+def _corner_hits(
+    bbox: tuple[float, float, float, float], w: float, h: float, margin: float = 4.0
+) -> set[int]:
+    """Return indices (0..3) of canvas corners contained within or near bbox."""
+    if w <= 0 or h <= 0:
+        return set()
+    min_x, min_y, max_x, max_y = bbox
+    corners = ((0.0, 0.0), (w, 0.0), (0.0, h), (w, h))
+    hits = set()
+    for idx, (cx, cy) in enumerate(corners):
+        if (min_x - margin) <= cx <= (max_x + margin) and (min_y - margin) <= cy <= (max_y + margin):
+            hits.add(idx)
+    return hits
+
+
+def _chroma(rgb: tuple[int, int, int]) -> int:
+    return max(rgb) - min(rgb)
+
+
 def _detect_svg_key_color(root: ET.Element, w: float, h: float) -> tuple[int, int, int] | None:
-    """Detect the dominant edge-touching fill color by approximate bbox area."""
-    area_by_color: dict[tuple[int, int, int], float] = {}
+    """Detect SVG key-color background, robust to close-up cropped subjects.
+
+    1. Collect colors of paths whose bbox touches any canvas corner; cluster
+       near-identical hues (L1 <= 45) so JPEG/vtracer noise variants vote together.
+    2. If any corner-touching cluster is a high-chroma key color (chroma >= 140),
+       pick the high-chroma cluster with the most corner hits (tie-break: count, area).
+    3. Otherwise pick the corner-touching cluster with the most corner hits
+       (tie-break: area).
+    4. Fallback to largest edge-touching fill color if no path hits a corner.
+    """
+    corner_records: list[tuple[tuple[int, int, int], set[int], float]] = []
+    edge_area_by_color: dict[tuple[int, int, int], float] = {}
+
     for el in root.iter():
         tag = local_tag(el.tag)
         if tag not in ("path", "rect"):
@@ -71,12 +104,41 @@ def _detect_svg_key_color(root: ET.Element, w: float, h: float) -> tuple[int, in
             )
         if bbox is None:
             continue
+
+        area = max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])
+        hits = _corner_hits(bbox, w, h)
+        if hits:
+            corner_records.append((rgb, hits, area))
         if _touches_edge(bbox, w, h):
-            area = max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])
-            area_by_color[rgb] = area_by_color.get(rgb, 0.0) + area
-    if not area_by_color:
+            edge_area_by_color[rgb] = edge_area_by_color.get(rgb, 0.0) + area
+
+    if corner_records:
+        # Cluster corner colors within L1 <= 45
+        clusters: list[dict] = []
+        for rgb, hits, area in corner_records:
+            placed = False
+            for cl in clusters:
+                if color_distance_l1(rgb, cl["rep"]) <= 45:
+                    cl["corners"].update(hits)
+                    cl["count"] += 1
+                    cl["area"] += area
+                    if _chroma(rgb) > _chroma(cl["rep"]):
+                        cl["rep"] = rgb
+                    placed = True
+                    break
+            if not placed:
+                clusters.append(
+                    {"rep": rgb, "corners": set(hits), "count": 1, "area": area}
+                )
+
+        high_chroma = [cl for cl in clusters if _chroma(cl["rep"]) >= 140]
+        pool = high_chroma if high_chroma else clusters
+        best = max(pool, key=lambda cl: (len(cl["corners"]), cl["count"], cl["area"]))
+        return best["rep"]
+
+    if not edge_area_by_color:
         return None
-    return max(area_by_color.items(), key=lambda kv: kv[1])[0]
+    return max(edge_area_by_color.items(), key=lambda kv: kv[1])[0]
 
 
 def remove_bg_svg(
